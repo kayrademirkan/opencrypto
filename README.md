@@ -38,7 +38,7 @@ It was extracted from a private trading system with an **85.5% win rate** across
 - Daily drawdown protection & BTC crash gate
 - Position tracking with progressive trailing stop-loss
 - Strategy-agnostic backtesting engine
-- Optional: Telegram alerts, chart generation, LLM commentary
+- Optional: Telegram alerts, chart generation, LLM commentary, daily mentions and sentiment
 
 ## Quickstart
 
@@ -129,7 +129,8 @@ opencrypto/
 └── plugins/
     ├── telegram.py            # Signal notifications (optional)
     ├── charts.py              # Candlestick charts (optional)
-    └── llm.py                 # AI commentary via Groq (optional)
+    ├── llm.py                 # AI commentary via Groq (optional)
+    └── sentiment.py           # Daily mentions and sentiment columns (optional)
 ```
 
 **Design principles:**
@@ -315,6 +316,9 @@ TELEGRAM_CHAT_ID=
 # Groq AI (optional)
 GROQ_API_KEY=
 USE_LLM=true
+
+# AssetFeed (optional)
+ASSETFEED_API_KEY=
 ```
 
 **Everything is optional.** The framework works with an empty `.env`.
@@ -326,6 +330,7 @@ USE_LLM=true
 | `plugins.telegram` | Send signals to Telegram | `TELEGRAM_BOT_TOKEN` in .env |
 | `plugins.charts` | Generate candlestick PNGs | `pip install -e ".[charts]"` |
 | `plugins.llm` | AI trade commentary | `pip install -e ".[llm]"` + `GROQ_API_KEY` |
+| `plugins.sentiment` | Daily mentions and sentiment columns | `ASSETFEED_API_KEY` in .env |
 
 > Install all optional plugins at once: `pip install -e ".[all]"`
 
@@ -341,7 +346,29 @@ path = generate_chart(df, signal.to_dict())
 # AI Commentary
 from opencrypto.plugins.llm import ai_comment
 result = ai_comment(signal.to_dict())
+
+# Sentiment columns
+from opencrypto.plugins.sentiment import attach_sentiment
+df = await attach_sentiment("BTCUSDT", df)
 ```
+
+`attach_sentiment` adds `mentions` (daily mention count of the coin), `sentiment_index` (0 = very bearish,
+100 = very bullish) and `sentiment_day` (the UTC day the values belong to), using the
+[AssetFeed Market Data API](https://assetfeed.com/market-data/api?utm_source=github&utm_medium=pr&utm_campaign=integrations&utm_content=opencrypto). Your strategy reads them like any other column:
+
+```python
+index = df["sentiment_index"].iloc[-1]
+if pd.notna(index):
+    reasons.append(f"Sentiment index: {index:.0f}")  # e.g. into StrategySignal.reasons
+```
+
+- A candle gets the value from two days before its own date, so a backtest does not see numbers early.
+- A value can be `NaN`: too few posts that day, no data, or no API key. It does not mean zero.
+- The default request covers 7 days, so older candles stay `NaN`.
+- The values are daily, so an answer is reused in memory for 12 hours. A refused key or a reached request limit
+  is logged and the columns stay `NaN`.
+- `run_backtest` downloads its own candles. To backtest with these columns, pass your own frame to
+  `BacktestEngine.run_coin`.
 
 ## Why Open Source This?
 
