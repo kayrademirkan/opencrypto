@@ -32,6 +32,7 @@ if _env_path.exists():
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+ASSETFEED_API_KEY = os.getenv("ASSETFEED_API_KEY", "")
 
 USE_LLM = bool(GROQ_API_KEY) and os.getenv("USE_LLM", "true").lower() != "false"
 USE_TELEGRAM = bool(TELEGRAM_BOT_TOKEN)
